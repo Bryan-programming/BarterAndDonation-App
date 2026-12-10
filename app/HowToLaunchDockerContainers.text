@@ -1,0 +1,4 @@
+To launch a docker containers required for  my web application ,in this directory (/project) open your terminal and type this command : docker compose up -d
+
+If you encounter a issue verify that the ports that i used to map internal ports of docker containers in the docker compose file is
+available and make sure that no other service run behind those port

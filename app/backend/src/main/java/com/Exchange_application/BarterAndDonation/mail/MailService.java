@@ -38,10 +38,11 @@ public class MailService {
             helper.addAttachment(file2.getFilename(),file2);
         }
         else {
-            throw new RuntimeException("Le chemin des fichier est dans ");
+            throw new RuntimeException("the file in the directory (ressources/files) no such )");
         }
 
         mailSender.send(message);
     }
+
 
 }

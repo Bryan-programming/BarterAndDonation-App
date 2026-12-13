@@ -31,9 +31,24 @@ public class UserWaitingValidationService {
     public boolean  registerUser (RegisterRequestDTO request){
         String code = codeGenerator.generation_verification_code();
         String senderEmail= "noreply@donation.com";
-        String text="Hello dear "+ request.getName() +" welcome to our community "+
-                "we are happy to have you with us, your verification code is "+code+" if you valid your account" +
-                " with the code, we will suppose that you are read and accept our terms of use and the confidentiality policy";
+        String text= """
+        Hello %s,
+
+        Welcome to the BarterAndDonation community! We are delighted to have you with us.
+
+        To complete your registration, please use the following verification code: %s
+
+        Important: By entering this code and validating your registration, you confirm that you have read and
+         
+        agreed to our Terms of Use (User Charter) and Privacy Policy,which are attached to this email.
+
+        If you did not request this registration, please ignore this message.
+
+        Best regards,
+        
+        The BarterAndDonation Team
+        """.formatted(request.getName(), code);
+
 
         if (userBannedRepository.findByEmail(request.getEmail()).isPresent()){
             return false;
@@ -41,49 +56,53 @@ public class UserWaitingValidationService {
 
 
         userWaitingValidationRepository.findByEmail(request.getEmail()).
-                                ifPresentOrElse(user ->
-                                                {
-                                                    if(user.getNumber_of_validation_attempt()<=4){
-                                                    user.setName(request.getName());
-                                                    user.setCity(request.getCity());
-                                                    user.setCode(code);
-                                                    user.setPassword(passwordEncoder.encode(request.getPassword()));
-                                                    user.setNumber_of_validation_attempt(user.getNumber_of_validation_attempt()+1);
+                ifPresentOrElse(user ->
+                {
+                    // Here,I am trying to stop a brute force attack by the bot during the registration step
+                    if(user.getNumber_of_validation_attempt()<=10){
+                        user.setName(request.getName());
+                        user.setCity(request.getCity());
+                        user.setCode(code);
+                        user.setPassword(passwordEncoder.encode(request.getPassword()));
+                        user.setNumber_of_validation_attempt(user.getNumber_of_validation_attempt()+1);
+                        try {
+                            mailService.sendMailWithAttachment(senderEmail,"validation code",text,request.getEmail());
+                        } catch (MessagingException e){
+                            throw new RuntimeException(e);
+                        }
 
-                                                        try {
-                                                            mailService.sendMailWithAttachment(senderEmail,"validation code",text,request.getEmail());
-                                                        } catch (MessagingException e) {
-                                                            throw new RuntimeException(e);
-                                                        }
+                    }
 
-                                                    }
-                                                    //  or else place user email in the table user_banned
-                                                     else{
-                                                         UserBannedEntity userBanned = new UserBannedEntity();
-                                                         userBanned.setEmail(user.getEmail());
+                    else{
 
-                                                         userWaitingValidationRepository.delete(user);
-                                                         userBannedRepository.save(userBanned);
-                                                    }
-                                                },() ->
-                                                {
-                                                    UserWaitingValidationEntity user = new UserWaitingValidationEntity();
-                                                    user.setName(request.getName());
-                                                    user.setCity(request.getCity());
-                                                    user.setEmail(request.getEmail().toLowerCase());
-                                                    user.setCode(code);
-                                                    user.setPassword(passwordEncoder.encode(request.getPassword()));
-                                                    user.setNumber_of_validation_attempt(1);
+                        UserBannedEntity userBanned = new UserBannedEntity();
+                        userBanned.setEmail(user.getEmail());
 
-                                                    userWaitingValidationRepository.save(user);
+                        userWaitingValidationRepository.delete(user);
+                        userBannedRepository.save(userBanned);
+                    }
+                },() ->
+                {
+                    UserWaitingValidationEntity user = new UserWaitingValidationEntity();
+                    user.setName(request.getName());
+                    user.setCity(request.getCity());
+                    user.setEmail(request.getEmail().toLowerCase());
+                    user.setCode(code);
+                    user.setPassword(passwordEncoder.encode(request.getPassword()));
+                    user.setNumber_of_validation_attempt(1);
 
-                                                    try {
-                                                        mailService.sendMailWithAttachment(senderEmail,"validation code",text,request.getEmail());
-                                                    } catch (MessagingException e) {
-                                                        throw new RuntimeException(e);
-                                                    }
-                                                });
+                    userWaitingValidationRepository.save(user);
+
+                    try {
+                        mailService.sendMailWithAttachment(senderEmail,"validation code",text,request.getEmail());
+                    } catch (MessagingException e){
+                        throw new RuntimeException(e);
+                    }
+
+                });
+
         return true;
 
     }
+
 }

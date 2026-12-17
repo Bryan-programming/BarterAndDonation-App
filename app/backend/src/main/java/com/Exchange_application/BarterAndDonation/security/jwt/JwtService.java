@@ -1,50 +1,70 @@
 package com.Exchange_application.BarterAndDonation.security.jwt;
 
+import com.Exchange_application.BarterAndDonation.auth.LoginRequestDTO;
 import com.Exchange_application.BarterAndDonation.user.UserEntity;
-import com.Exchange_application.BarterAndDonation.user.UserRepository;
-import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import io.jsonwebtoken.Jwts;
 import org.springframework.stereotype.Service;
-
-import java.security.Key;
+import javax.crypto.SecretKey;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Function;
 
 @Service
 public class JwtService {
-    private final UserRepository userRepository;
-    private final String secretKey= "404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970";
+    private final String secretKey="FErx93LeBYAzXhqvsGx7W0BMdcd5z63Nb0viCokC18Hjdfzefzeifozejiezjzeirjzoeprezojezjotejrzeojzer";
 
-    public JwtService(UserRepository userRepository){
-        this.userRepository=userRepository;
+
+    public String extractUsermail(String token) {
+        return extractClaim(token, Claims::getSubject);
     }
 
-    public Map<String,String> generate( String email){
-        UserEntity user  = userRepository.findByEmail(email)
-                                    .orElseThrow(() -> new UsernameNotFoundException("user not found"));
-
-        return generatejwt(user);
+    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
+        final Claims claims = extractAllClaims(token);
+        return claimsResolver.apply(claims);
     }
 
-    private Map<String, String> generatejwt(UserEntity user){
+    public boolean isTokenValid(String token, UserEntity user) {
+        final String user_mail = extractUsermail(token);
+        return (user_mail.equals(user.getEmail())) && !isTokenExpired(token);
+    }
+
+    private boolean isTokenExpired(String token) {
+        return extractExpiration(token).before(new Date());
+    }
+
+    private Date extractExpiration(String token) {
+        return extractClaim(token, Claims::getExpiration);
+    }
+
+    private Claims extractAllClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(getkey())
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    public Map<String, String> generatejwt(String email){
 
         Map<String,String> claims = new HashMap<>();
-        claims.put("email", user.getEmail());
-        claims.put("name", user.getName());
-
+        String admin_mail="joyce@gmail.com";
+        claims.put("role","user");
+        if(email.equals(admin_mail)){
+            claims.put("role","admin");
+        }
         final long  current_time = System.currentTimeMillis();
-        final long expiration_time = current_time + 30*60*1000;
+        final long expiration_time = current_time + 2*60*1000;
 
         String bearer= Jwts.builder()
                 .issuedAt(new Date(current_time))
                 .expiration(new Date(expiration_time))
                 .claims(claims)
-                .subject(user.getEmail())
-                .signWith(getkey(), SignatureAlgorithm.HS256)
+                .subject(email)
+                .signWith(getkey(), Jwts.SIG.HS256)
                 .compact();
 
         Map<String,String> jwt = new HashMap<>();
@@ -52,7 +72,7 @@ public class JwtService {
         return jwt;
     }
 
-    private Key getkey(){
+    private SecretKey getkey(){
         byte[] keyBytes = Decoders.BASE64.decode(secretKey);
         return Keys.hmacShaKeyFor(keyBytes);
     }

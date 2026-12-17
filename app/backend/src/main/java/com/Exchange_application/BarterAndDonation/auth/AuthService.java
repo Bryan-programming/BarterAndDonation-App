@@ -1,30 +1,57 @@
-package com.Exchange_application.BarterAndDonation.user;
+package com.Exchange_application.BarterAndDonation.auth;
 
-import com.Exchange_application.BarterAndDonation.auth.RegisterRequestDTO;
 import com.Exchange_application.BarterAndDonation.mail.MailService;
 import com.Exchange_application.BarterAndDonation.security.CodeGenerator;
+import com.Exchange_application.BarterAndDonation.user.*;
 import jakarta.mail.MessagingException;
 import jakarta.transaction.Transactional;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+
 @Service
-public class UserWaitingValidationService {
+public class AuthService {
+
+    private final UserRepository userRepository;
     private final UserWaitingValidationRepository userWaitingValidationRepository;
-    private final UserBannedRepository userBannedRepository;
     private final PasswordEncoder passwordEncoder;
     private final CodeGenerator codeGenerator;
     private final MailService mailService;
+    private final UserBannedRepository userBannedRepository;
 
-
-    public UserWaitingValidationService(UserWaitingValidationRepository userWaitingValidationRepository,UserBannedRepository userBannedRepository,
-                                                                            PasswordEncoder passwordEncoder,CodeGenerator codeGenerator, MailService mailService) {
-
+    public AuthService(UserRepository userRepository,UserWaitingValidationRepository userWaitingValidationRepository,UserBannedRepository userBannedRepository,
+                       PasswordEncoder passwordEncoder,CodeGenerator codeGenerator, MailService mailService){
+        this.userRepository=userRepository;
         this.userWaitingValidationRepository=userWaitingValidationRepository;
         this.userBannedRepository=userBannedRepository;
         this.passwordEncoder=passwordEncoder;
         this.codeGenerator=codeGenerator;
         this.mailService=mailService;
+    }
 
+    @Transactional
+    public void  validationUser( ValidationRequestDTO request) {
+        String email = request.getEmail().toLowerCase();
+
+        if (userRepository.findByEmail(email).isPresent()) {
+            throw new IllegalArgumentException("This email already exists, try with another email");
+        }
+
+        UserWaitingValidationEntity pendingUser = userWaitingValidationRepository.findByEmail(email)
+                .orElseThrow(() -> new IllegalArgumentException("No pending validation found for this email"));
+
+        if (!request.getCode().equals(pendingUser.getCode())) {
+            throw new IllegalArgumentException("Invalid validation code");
+        }
+
+        UserEntity user = new UserEntity();
+        user.setName(pendingUser.getName());
+        user.setCity(pendingUser.getCity());
+        user.setEmail(email);
+        user.setPassword(pendingUser.getPassword());
+        user.setRole("user");
+
+        userRepository.save(user);
+        userWaitingValidationRepository.delete(pendingUser);
     }
 
     @Transactional
@@ -104,5 +131,4 @@ public class UserWaitingValidationService {
         return true;
 
     }
-
 }

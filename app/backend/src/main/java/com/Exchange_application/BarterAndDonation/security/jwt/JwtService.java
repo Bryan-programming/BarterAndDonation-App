@@ -15,6 +15,7 @@ import java.util.function.Function;
 
 @Service
 public class JwtService {
+
     private final String secretKey="FErx93LeBYAzXhqvsGx7W0BMdcd5z63Nb0viCokC18Hjdfzefzeifozejiezjzeirjzoeprezojezjotejrzeojzer";
 
 
@@ -25,6 +26,7 @@ public class JwtService {
     public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
         final Claims claims = extractAllClaims(token);
         return claimsResolver.apply(claims);
+
     }
 
     public boolean isTokenValid(String token, UserEntity user) {
@@ -57,7 +59,7 @@ public class JwtService {
             claims.put("role","admin");
         }
         final long  current_time = System.currentTimeMillis();
-        final long expiration_time = current_time + 2*60*1000;
+        final long expiration_time = current_time + 30*60*1000;
 
         String bearer= Jwts.builder()
                 .issuedAt(new Date(current_time))
